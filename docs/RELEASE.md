@@ -27,6 +27,16 @@ manifest.json の `version` は Chrome の仕様で数字とドットのみ（�
 だけ残し、manifest には数字部分だけを反映します。プレリリースかどうかは
 バージョン文字列ではなく GitHub Release の Pre-release フラグで表現します。
 
+> **`chrome://extensions` の表示上は区別できません。** `v0.3.0-beta` も
+> `v0.3.0-beta1` も最終の `v0.3.0` も、manifest の version はすべて `0.3.0` になり、
+> インストール後の見た目は同じです（Chrome の version フィールドが数字専用のため）。
+> zip のファイル名（`formcounter-0.3.0-beta.zip` など）と GitHub Release だけが、
+> どのビルドかを区別する手がかりです。
+
+zip の**ファイル名**はサフィックスを含めたタグそのまま
+（例: `formcounter-0.3.0-beta.zip` / `formcounter-0.3.0-beta1.zip` / `formcounter-0.3.0.zip`）
+にしているので、複数のベータを手元に並べても上書きし合いません。
+
 version の更新・コミット・タグ付けはワークフローが行うので、手元での準備は要りません。
 手元で先に `bump-version.js` を実行してあった場合は、それを尊重してそのまま進みます。
 
@@ -39,7 +49,7 @@ version の更新・コミット・タグ付けはワークフローが行うの
 
 ### 確認
 
-- [ ] Release に `formcounter-<version>.zip` が添付されている
+- [ ] Release に `formcounter-<タグ>.zip` が添付されている
 - [ ] プレリリースの場合、Releases 一覧で「Pre-release」と表示されている
 - [ ] 展開したフォルダを読み込んで、Google フォームで動く
       （[docs/VERIFICATION.md](VERIFICATION.md)）

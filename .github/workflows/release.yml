@@ -66,6 +66,10 @@ jobs:
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          # zip 名はサフィックスも含めたタグそのまま。manifest の version は
+          # ベータ間・ベータ最終版で同じ数字になり得るので、version 基準だと
+          # 別ビルドの zip が同じファイル名で上書きし合ってしまう。
+          echo "asset=formcounter-${tag#v}.zip" >> "$GITHUB_OUTPUT"
 
           # プレリリース判定は 2 通りいずれかで true になる。
           #   ・main 以外のブランチ（dev など）から実行した
@@ -137,23 +141,23 @@ jobs:
 
       - name: zip を作る
         env:
-          VERSION: ${{ steps.tag.outputs.version }}
+          ASSET: ${{ steps.tag.outputs.asset }}
         run: |
           mkdir -p dist/formcounter
           cp -r manifest.json _locales icons src dist/formcounter/
-          (cd dist && zip -qr "formcounter-${VERSION}.zip" formcounter)
+          (cd dist && zip -qr "$ASSET" formcounter)
           # 空の zip を配ってしまうと、展開しても読み込めない紛らわしい失敗になる。
-          test -s "dist/formcounter-${VERSION}.zip"
-          unzip -l "dist/formcounter-${VERSION}.zip"
+          test -s "dist/$ASSET"
+          unzip -l "dist/$ASSET"
 
       - name: Release に添付する
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.tag.outputs.tag }}
-          VERSION: ${{ steps.tag.outputs.version }}
+          ASSET: ${{ steps.tag.outputs.asset }}
           PRERELEASE: ${{ steps.tag.outputs.prerelease }}
         run: |
-          asset="dist/formcounter-${VERSION}.zip"
+          asset="dist/$ASSET"
           if gh release view "$TAG" >/dev/null 2>&1; then
             # やり直し時に古い zip が残らないよう上書きする。
             # プレリリース／正式リリースの区分は作成時のまま変えない。
