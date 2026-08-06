@@ -45,24 +45,38 @@ jobs:
             v[0-9]*) ;;
             *) echo "タグは v+数字 で始めてください（入力: $tag）" >&2; exit 1 ;;
           esac
+
+          # manifest.json の version は Chrome の仕様で数字とドットのみ（例: 0.3.0）。
+          # -beta のようなサフィックスは書けないので、タグの "-" 以降は
+          # git タグ名・Release タイトルにだけ残し、manifest には数字部分だけを渡す。
+          # 例: v0.3.0-beta → タグ/タイトルは v0.3.0-beta、manifest の version は 0.3.0
+          version="${tag#v}"
+          version="${version%%-*}"
+          suffix="${tag#v$version}"   # 例: "-beta"。無ければ空文字。
+          case "$version" in
+            ''|*[!0-9.]*) echo "タグの数字部分の形式が不正です（$tag → \"$version\"）" >&2; exit 1 ;;
+          esac
+
           if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
             echo "タグ $tag は既にあります。version は変更せず zip を作り直します。"
             echo "exists=true" >> "$GITHUB_OUTPUT"
           else
-            echo "タグ $tag は未作成です。version を ${tag#v} に上げて作成します。"
+            echo "タグ $tag は未作成です。manifest の version を $version に合わせて作成します。"
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
-          # main から実行したときだけ正式リリース。それ以外（dev など）は
-          # プレリリースとして作る（やり直し時はこのフラグを使わない＝区分を変えない）。
-          if [ "${{ github.ref_name }}" = "main" ]; then
-            echo "main からの実行のため、正式リリースにします。"
-            echo "prerelease=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "${{ github.ref_name }} からの実行のため、プレリリースにします。"
+          # プレリリース判定は 2 通りいずれかで true になる。
+          #   ・main 以外のブランチ（dev など）から実行した
+          #   ・タグに -beta のようなサフィックスを付けた（どのブランチからでも）
+          # やり直し（既存タグ）のときはこのフラグを使わない＝区分を変えない。
+          if [ "${{ github.ref_name }}" != "main" ] || [ -n "$suffix" ]; then
+            echo "ブランチ=${{ github.ref_name }} / サフィックス=\"$suffix\" のため、プレリリースにします。"
             echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "main からサフィックスなしで実行したため、正式リリースにします。"
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
           fi
 
       - name: 既存タグの内容を取り出す

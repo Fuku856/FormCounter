@@ -14,10 +14,18 @@
 | --- | --- | --- |
 | 正式リリース | Use workflow from: `main`<br>tag: `v0.2.1` | manifest の version を `0.2.1` に更新して main にコミットし、タグを作って **正式版**の Release を出す |
 | プレリリース | Use workflow from: `dev`<br>tag: `v0.1.1` | manifest の version を `0.1.1` に更新して dev にコミットし、タグを作って **プレリリース**（Pre-release）の Release を出す |
+| ベータなど | Use workflow from: `main` または `dev`<br>tag: `v0.3.0-beta` | manifest の version は数字部分だけ（`0.3.0`）に更新し、git タグ・Release タイトルは入力どおり `v0.3.0-beta` のままプレリリースとして出す |
 | やり直す | 元にしたブランチ<br>tag: 既存のタグ名 | 何も書き換えず、そのタグの内容で zip を作り直して差し替える（プレリリース／正式リリースの区分は最初に作ったときのまま変わらない） |
 
-**Use workflow from が `main` かどうかだけ**で正式リリースとプレリリースを区別します。
-dev に限らず、main 以外のブランチから実行すればプレリリース扱いです。
+プレリリースになるのは次のどちらかです。
+
+- **Use workflow from が `main` 以外**（dev など）
+- **タグに `-beta` `-rc.1` のようなサフィックスが付いている**（ブランチは問わない）
+
+manifest.json の `version` は Chrome の仕様で数字とドットのみ（例: `0.3.0`）と決まっており、
+`-beta` のような文字は書けません。そのためタグの `-` 以降は git タグ名と Release タイトルに
+だけ残し、manifest には数字部分だけを反映します。プレリリースかどうかは
+バージョン文字列ではなく GitHub Release の Pre-release フラグで表現します。
 
 version の更新・コミット・タグ付けはワークフローが行うので、手元での準備は要りません。
 手元で先に `bump-version.js` を実行してあった場合は、それを尊重してそのまま進みます。
