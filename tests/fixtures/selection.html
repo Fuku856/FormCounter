@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FormCounter 選択カウントの動作確認</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        font: 16px/1.8 system-ui, sans-serif;
+        margin: 0 auto;
+        padding: 24px;
+        max-width: 720px;
+      }
+      h1 {
+        font-size: 18px;
+      }
+      p.lead {
+        font-size: 14px;
+        opacity: 0.8;
+      }
+      .bar {
+        position: sticky;
+        top: 0;
+        padding: 12px 0;
+        background: Canvas;
+        border-bottom: 1px solid rgba(128, 128, 128, 0.3);
+      }
+      button {
+        font: inherit;
+        padding: 8px 16px;
+        border-radius: 8px;
+      }
+      textarea {
+        width: 100%;
+        min-height: 6em;
+        font: inherit;
+        box-sizing: border-box;
+      }
+      .dark {
+        background: #111;
+        color: #eee;
+        padding: 16px;
+        border-radius: 8px;
+      }
+      .tall {
+        height: 120vh;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>選択カウントの動作確認</h1>
+    <p class="lead">
+      拡張機能として読み込まなくても、右クリックメニューの中身だけを確かめられるページ。
+      文字を選んでから「数える」を押すと、service worker が注入したのと同じ処理が走る。
+      <code>chrome.storage</code> が無いので設定は既定値（空白・改行を数えない）のまま。
+    </p>
+
+    <div class="bar">
+      <button id="run" type="button">数える（右クリックメニュー相当）</button>
+    </div>
+
+    <h2>ふつうの文章</h2>
+    <p>
+      これはテスト用の文章です。ここには 全角スペースと半角スペースが混ざっています。
+      絵文字も置いておきます 👨‍👩‍👧‍👦 🇯🇵 👍🏽。段落をまたいで選択すると、改行が内訳に出る。
+    </p>
+    <p>
+      二つめの段落。上の段落から続けて選択すると、改行が 1 つ以上ある状態になる。
+    </p>
+
+    <h2>暗い背景の上</h2>
+    <div class="dark">
+      <p>暗い背景でもチップが読めることを確かめる。白い文字に暗い半透明のチップ。</p>
+    </div>
+
+    <h2>入力欄の中</h2>
+    <p class="lead">
+      input / textarea の中の選択は DOM Selection に現れないため、別の経路で拾っている。
+    </p>
+    <textarea>
+テキストエリアの中の文章。
+一部だけを選んでから「数える」を押すと、選んだぶんだけが数えられる。</textarea>
+
+    <div class="tall">
+      <h2>スクロールの確認</h2>
+      <p class="lead">上の選択を出したままここまでスクロールすると、追随して消える。</p>
+    </div>
+
+    <script src="../../src/common/chip.js"></script>
+    <script src="../../src/common/defaults.js"></script>
+    <script src="../../src/common/counter.js"></script>
+    <script src="../../src/content/position.js"></script>
+    <script src="../../src/selection/select.js"></script>
+    <script src="../../src/selection/popup.js"></script>
+    <script src="../../src/selection/show.js"></script>
+    <script>
+      const button = document.getElementById('run');
+
+      // 実際の右クリックメニューは選択もフォーカスも動かさない。ボタンだと
+      // 押した時点で選択が解除されてしまうので、既定の動作を止めて再現する。
+      button.addEventListener('mousedown', (e) => e.preventDefault());
+
+      // service worker の onClicked → executeScript に相当する。
+      // 実際の注入では show.js の読み込みそのものが run() を呼ぶ。
+      button.addEventListener('click', () => {
+        globalThis.FC._runSelectionCount();
+      });
+    </script>
+  </body>
+</html>

@@ -24,7 +24,19 @@
     "description": "「改行を数える」の補足"
   },
   "popupNote": {
-    "message": "Google フォームの自由記述欄を選ぶと、文字数が表示されます。入力内容は保存も送信もしません。",
+    "message": "Google フォームの自由記述欄を選ぶと、文字数が表示されます。どのページでも、文字を選んで右クリックすれば選択部分の文字数を数えられます。入力内容は保存も送信もしません。",
     "description": "設定画面の下部に出る説明"
+  },
+  "menuCountSelection": {
+    "message": "FormCounter で文字数を数える",
+    "description": "テキストを選択して右クリックしたときに出るメニュー項目"
+  },
+  "selSpaces": {
+    "message": "空白",
+    "description": "選択テキストのポップアップに出る内訳のラベル（空白の数）"
+  },
+  "selNewlines": {
+    "message": "改行",
+    "description": "選択テキストのポップアップに出る内訳のラベル（改行の数）"
   }
 }

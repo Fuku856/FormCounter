@@ -24,7 +24,19 @@
     "description": "Hint for the newlines setting"
   },
   "popupNote": {
-    "message": "Focus a free-text field in Google Forms to see its character count. Your input is never stored or sent anywhere.",
+    "message": "Focus a free-text field in Google Forms to see its character count. On any page, select text and right-click to count just the selection. Your input is never stored or sent anywhere.",
     "description": "Explanatory note at the bottom of the popup"
+  },
+  "menuCountSelection": {
+    "message": "Count characters with FormCounter",
+    "description": "Context menu item shown when text is selected"
+  },
+  "selSpaces": {
+    "message": "Spaces",
+    "description": "Breakdown label in the selection popup (number of spaces)"
+  },
+  "selNewlines": {
+    "message": "Line breaks",
+    "description": "Breakdown label in the selection popup (number of line breaks)"
   }
 }

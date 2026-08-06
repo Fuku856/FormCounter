@@ -9,10 +9,12 @@ const path = require('path');
 require(path.join(__dirname, '..', 'src', 'common', 'defaults.js'));
 require(path.join(__dirname, '..', 'src', 'common', 'counter.js'));
 require(path.join(__dirname, '..', 'src', 'content', 'position.js'));
+require(path.join(__dirname, '..', 'src', 'selection', 'select.js'));
 
 const cases = [
   ...require(path.join(__dirname, 'cases.js')),
   ...require(path.join(__dirname, 'cases-position.js')),
+  ...require(path.join(__dirname, 'cases-selection.js')),
 ];
 
 let pass = 0;
