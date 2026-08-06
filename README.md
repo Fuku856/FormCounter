@@ -9,7 +9,8 @@ Google フォームの自由記述欄に、リアルタイムの文字数を表�
 （メニューの「FormCounter で文字数を数える」）。
 
 > 開発中です。要件は [PLAN.md](PLAN.md)、動作確認の手順は
-> [docs/VERIFICATION.md](docs/VERIFICATION.md) を参照してください。
+> [docs/VERIFICATION.md](docs/VERIFICATION.md)、リリース手順は
+> [docs/RELEASE.md](docs/RELEASE.md) を参照してください。
 
 ## 対応環境
 
