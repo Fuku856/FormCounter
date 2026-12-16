@@ -1,11 +1,14 @@
 # 配布用 zip を作って GitHub Release に添付する。
 # Actions タブから手動で実行し、タグ名を入力する。
 #
-#   新しくリリースする … main から実行し、新しいタグ名を入力。
+#   新しくリリースする … main または dev から実行し、新しいタグ名を入力。
 #                        manifest の version をそれに合わせて更新し、
 #                        コミット・タグ作成・Release までまとめて行う。
+#                        main から実行すると正式リリース、main 以外（dev など）
+#                        から実行するとプレリリースとして Release を作る。
 #   やり直す           … 既に同名のタグがある場合は何も書き換えず、
-#                        そのタグの内容で zip を作り直して差し替える。
+#                        そのタグの内容で zip を作り直して差し替える
+#                        （プレリリース／正式リリースの区分は変えない）。
 #
 # zip は「パッケージ化されていない拡張機能を読み込む」で使う。展開したフォルダを
 # そのまま指定できるよう、余計なファイルは入れない。
@@ -42,15 +45,43 @@ jobs:
             v[0-9]*) ;;
             *) echo "タグは v+数字 で始めてください（入力: $tag）" >&2; exit 1 ;;
           esac
+
+          # manifest.json の version は Chrome の仕様で数字とドットのみ（例: 0.3.0）。
+          # -beta のようなサフィックスは書けないので、タグの "-" 以降は
+          # git タグ名・Release タイトルにだけ残し、manifest には数字部分だけを渡す。
+          # 例: v0.3.0-beta → タグ/タイトルは v0.3.0-beta、manifest の version は 0.3.0
+          version="${tag#v}"
+          version="${version%%-*}"
+          suffix="${tag#v$version}"   # 例: "-beta"。無ければ空文字。
+          case "$version" in
+            ''|*[!0-9.]*) echo "タグの数字部分の形式が不正です（$tag → \"$version\"）" >&2; exit 1 ;;
+          esac
+
           if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
             echo "タグ $tag は既にあります。version は変更せず zip を作り直します。"
             echo "exists=true" >> "$GITHUB_OUTPUT"
           else
-            echo "タグ $tag は未作成です。version を ${tag#v} に上げて作成します。"
+            echo "タグ $tag は未作成です。manifest の version を $version に合わせて作成します。"
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "version=${tag#v}" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          # zip 名はサフィックスも含めたタグそのまま。manifest の version は
+          # ベータ間・ベータ最終版で同じ数字になり得るので、version 基準だと
+          # 別ビルドの zip が同じファイル名で上書きし合ってしまう。
+          echo "asset=formcounter-${tag#v}.zip" >> "$GITHUB_OUTPUT"
+
+          # プレリリース判定は 2 通りいずれかで true になる。
+          #   ・main 以外のブランチ（dev など）から実行した
+          #   ・タグに -beta のようなサフィックスを付けた（どのブランチからでも）
+          # やり直し（既存タグ）のときはこのフラグを使わない＝区分を変えない。
+          if [ "${{ github.ref_name }}" != "main" ] || [ -n "$suffix" ]; then
+            echo "ブランチ=${{ github.ref_name }} / サフィックス=\"$suffix\" のため、プレリリースにします。"
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "main からサフィックスなしで実行したため、正式リリースにします。"
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: 既存タグの内容を取り出す
         if: steps.tag.outputs.exists == 'true'
@@ -72,7 +103,7 @@ jobs:
         run: |
           # コミットを積むのでブランチから実行されている必要がある。
           if [ "${{ github.ref_type }}" != "branch" ]; then
-            echo "新しいタグを作るときは、タグではなくブランチ（main）から実行してください。" >&2
+            echo "新しいタグを作るときは、タグではなくブランチ（main または dev）から実行してください。" >&2
             exit 1
           fi
           current=$(node -p "require('./manifest.json').version")
@@ -110,25 +141,31 @@ jobs:
 
       - name: zip を作る
         env:
-          VERSION: ${{ steps.tag.outputs.version }}
+          ASSET: ${{ steps.tag.outputs.asset }}
         run: |
           mkdir -p dist/formcounter
           cp -r manifest.json _locales icons src dist/formcounter/
-          (cd dist && zip -qr "formcounter-${VERSION}.zip" formcounter)
+          (cd dist && zip -qr "$ASSET" formcounter)
           # 空の zip を配ってしまうと、展開しても読み込めない紛らわしい失敗になる。
-          test -s "dist/formcounter-${VERSION}.zip"
-          unzip -l "dist/formcounter-${VERSION}.zip"
+          test -s "dist/$ASSET"
+          unzip -l "dist/$ASSET"
 
       - name: Release に添付する
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.tag.outputs.tag }}
-          VERSION: ${{ steps.tag.outputs.version }}
+          ASSET: ${{ steps.tag.outputs.asset }}
+          PRERELEASE: ${{ steps.tag.outputs.prerelease }}
         run: |
-          asset="dist/formcounter-${VERSION}.zip"
+          asset="dist/$ASSET"
           if gh release view "$TAG" >/dev/null 2>&1; then
             # やり直し時に古い zip が残らないよう上書きする。
+            # プレリリース／正式リリースの区分は作成時のまま変えない。
             gh release upload "$TAG" "$asset" --clobber
           else
-            gh release create "$TAG" "$asset" --title "$TAG" --generate-notes
+            args=(--title "$TAG" --generate-notes)
+            if [ "$PRERELEASE" = "true" ]; then
+              args+=(--prerelease)
+            fi
+            gh release create "$TAG" "$asset" "${args[@]}"
           fi

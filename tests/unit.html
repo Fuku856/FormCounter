@@ -77,12 +77,14 @@
     <script src="../src/common/defaults.js"></script>
     <script src="../src/common/counter.js"></script>
     <script src="../src/content/position.js"></script>
+    <script src="../src/selection/select.js"></script>
     <script src="cases.js"></script>
     <script src="cases-position.js"></script>
+    <script src="cases-selection.js"></script>
     <script>
       (function () {
         const rows = document.getElementById('rows');
-        const all = [...FC_CASES, ...FC_CASES_POSITION];
+        const all = [...FC_CASES, ...FC_CASES_POSITION, ...FC_CASES_SELECTION];
         let pass = 0;
 
         for (const c of all) {

@@ -5,8 +5,12 @@ Google フォームの自由記述欄に、リアルタイムの文字数を表�
 フォーカスしている入力欄だけに、数字だけを半透明の背景つきで表示します。
 入力した内容は保存も収集も外部送信もしません。
 
+どのページでも、**文字を選択して右クリック**すれば選択部分の文字数を数えられます
+（メニューの「FormCounter で文字数を数える」）。
+
 > 開発中です。要件は [PLAN.md](PLAN.md)、動作確認の手順は
-> [docs/VERIFICATION.md](docs/VERIFICATION.md) を参照してください。
+> [docs/VERIFICATION.md](docs/VERIFICATION.md)、リリース手順は
+> [docs/RELEASE.md](docs/RELEASE.md) を参照してください。
 
 ## 対応環境
 
@@ -34,6 +38,36 @@ Chrome 112 以上が必要です。Firefox には対応していません。
 
 ソースを編集したあとは、拡張機能カードの再読み込みボタンを押し、
 **さらに Google フォームのタブも再読み込み**してください（content script は自動で入れ替わりません）。
+右クリックメニューのほうは、押した時点で最新のファイルが注入されるので再読み込みは要りません。
+
+## 選択した文字数を数える
+
+任意のページで文字を選択し、右クリックメニューの
+**「FormCounter で文字数を数える」**（拡張機能のアイコンつき）を選ぶと、
+選択範囲のそばに文字数が出ます。
+
+数字の下には内訳が並びます。文字数に含まれている項目には `+` が付き、
+含まれていない項目は薄く表示されます。
+
+```
+      27
+空白 +3 ・ 改行 2      ← 空白は数に入っている / 改行は入っていない
+```
+
+数え方も設定も、入力欄の文字数表示とまったく同じものを使います。
+Esc・画面のクリック・8 秒の経過のいずれかで消えます。
+
+次の場所では動きません（メニューを押しても何も起きません）。いずれも
+ブラウザが拡張機能の実行を許していない場所です。
+
+- `chrome://` で始まるページ、Chrome ウェブストア
+- PDF ビューア
+- `file://` のページ（拡張機能の詳細で「ファイルの URL へのアクセスを許可する」をオンにすると動きます）
+- 別ドメインの iframe の中（`activeTab` は一番外側のページにしか及びません）
+
+> スマートフォンの長押しメニューに項目が出るかは**未確認**です。Android の
+> メニューはパソコンの右クリックメニューとは別の実装で、実機で確かめるまで
+> 分かりません。
 
 ## 文字数の数え方
 
@@ -61,11 +95,32 @@ Chrome 112 以上が必要です。Firefox には対応していません。
 
 ## プライバシー
 
-- 入力内容は読み取って**その場で文字数（整数）に変換し、破棄**します。
+- 入力内容も選択したテキストも、読み取って**その場で文字数（整数）に変換し、破棄**します。
 - 保存するのは設定の真偽値 2 つだけです（`chrome.storage.sync`）。
-- ネットワーク通信を行うコードはありません。バックグラウンドの
-  service worker も持ちません。
-- 権限は `storage` のみ。`host_permissions` は使いません。
+- ネットワーク通信を行うコードはありません。
+- **選択したテキストをバックグラウンドへ渡しません。** 右クリックメニューの
+  API はブラウザが加工した選択テキストを渡してきますが、これは読まずに捨てています
+  （数え方が変わってしまうため。理由は下記）。数えるのはページ側だけで完結します。
+- service worker を 1 つ持ちますが、役目は「右クリックメニューを登録すること」と
+  「押されたときにページへ計測用のファイルを注入すること」だけです。常駐せず、
+  状態も持たず、ページの内容にも触れません。
+- 権限は `storage` / `contextMenus` / `activeTab` / `scripting` の 4 つ。
+  いずれもインストール時に警告文言が出ないものです。
+  **`host_permissions` は使いません**（「すべてのウェブサイトのデータの読み取りと変更」を
+  要求しません）。右クリックメニューを押した操作そのものが `activeTab` を与えるので、
+  その一瞬だけそのタブへアクセスします。
+
+### ブラウザが渡してくる選択テキストを使わない理由
+
+Chromium は右クリックメニューの API が渡す `selectionText` を、拡張機能へ届く前に
+書き換えています（`render_view_context_menu.cc` の `AppendSearchProvider`）。
+
+- 前後の空白・改行が削られる（trim）
+- `\n` `\r` `\t` がそれぞれ半角スペース 1 個に置換される
+
+このため CRLF は「スペース 2 個」に化け、空白だけを選択すると空文字になります。
+空白と改行を数えるかどうかを設定できる本拡張では、これを数えると答えが変わって
+しまうので、ページ内で選択範囲を直接読んでいます。
 
 ## 開発
 
@@ -84,6 +139,9 @@ node tools/bump-version.js 0.2.0 # manifest の version を上げる
 ブラウザで実行する場合は `tests/unit.html` を開いてください。
 `tests/fixtures/form.html` は content script をそのまま読み込む動作確認用の
 ページで、Google フォームの**構造**（ARIA）だけを再現しています。
+`tests/fixtures/selection.html` は選択カウントの同種のページで、ページ内の
+ボタンが右クリックメニューの代わりになります（拡張機能として読み込まなくても
+見た目と挙動を確かめられます）。
 
 設定画面は `chrome://extensions` 経由でないと `chrome.storage` が無く動かず、
 `(pointer: coarse)` も PC では再現できません。`make-popup-preview.js` は
@@ -94,16 +152,34 @@ CSS を inline 展開した PC 版・スマホ版を出力するので、見た�
 
 ```
 manifest.json
-src/common/   defaults.js（設定）  counter.js（文字数カウント・純粋関数）
-src/content/  content script 一式
-src/popup/    設定画面
-tests/        cases.js（テストケース）  run.js（Node）  unit.html（ブラウザ）
-tools/        make-icons.js
+src/common/     chip.js（チップの意匠 CSS）  defaults.js（設定）
+                counter.js（文字数カウント・純粋関数）
+src/content/    Google フォームの content script 一式
+src/selection/  選択テキストのカウント（右クリックから注入される）
+src/background/ service worker（右クリックメニューの登録と注入）
+src/popup/      設定画面
+tests/          cases*.js（テストケース）  run.js（Node）  unit.html（ブラウザ）
+                fixtures/（手で触って確かめるページ）
+tools/          make-icons.js  check-manifest.js  make-popup-preview.js
+                bump-version.js
 ```
 
 content script は `"type": "module"` に対応しないため、`import` は使わず、
 `manifest.json` の `js` 配列に依存順で並べ、分離ワールドの `globalThis.FC`
 名前空間を共有しています。
+
+`src/selection/` の一式は、右クリックメニューが押されたときに service worker が
+`chrome.scripting.executeScript` で注入します（注入するファイルの一覧は
+`src/background/service-worker.js` の `INJECT_FILES`）。注入先は content script と
+**同じ分離ワールド**なので、Google フォームの上では 2 度目の読み込みになります。
+
+そのため、**注入対象のファイルは全体を IIFE で包む**ことを規則にしています。
+トップレベルの `const` は再宣言で `SyntaxError` になり、そのファイルが 1 行も
+実行されないまま後続だけが動く、という分かりにくい壊れ方をするためです。
+状態を持つ `src/selection/popup.js` と `show.js` は、加えて冒頭で「すでに
+定義済みなら何もしない」ガードを置いています。
+
+`src/content/badge.js` は注入対象に**入れません**（フォーカス追従バッジ専用）。
 
 ## ライセンス
 

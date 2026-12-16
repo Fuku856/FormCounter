@@ -51,6 +51,24 @@ if (manifest.action && manifest.action.default_popup) {
   mustExist(manifest.action.default_popup, 'action.default_popup');
 }
 
+// --- service worker と、そこから注入されるファイル ---
+//
+// 注入するファイルの一覧は manifest ではなく service worker の中にあるので、
+// 何もしないと静的検査から漏れる。ファイル名を書き換えたのに注入リストを
+// 直し忘れると、右クリックしても何も起きないという分かりにくい壊れ方をする。
+const swPath = manifest.background && manifest.background.service_worker;
+if (swPath) {
+  mustExist(swPath, 'background.service_worker');
+  const swFull = path.join(root, swPath);
+  if (fs.existsSync(swFull)) {
+    const source = fs.readFileSync(swFull, 'utf8');
+    const referenced = source.match(/'(src\/[^']+\.js)'/g) || [];
+    for (const quoted of referenced) {
+      mustExist(quoted.slice(1, -1), 'service worker が注入するファイル');
+    }
+  }
+}
+
 // --- 国際化 ---
 const usedMessages = new Set();
 JSON.stringify(manifest).replace(/__MSG_([A-Za-z0-9_]+)__/g, (_, name) => usedMessages.add(name));
@@ -61,6 +79,8 @@ if (manifest.default_locale) {
   if (!fs.existsSync(defaultDir)) {
     errors.push(`default_locale "${manifest.default_locale}" に対応する _locales フォルダがありません`);
   } else {
+    const keysByLocale = new Map();
+
     for (const locale of fs.readdirSync(localesDir)) {
       const msgPath = path.join(localesDir, locale, 'messages.json');
       if (!fs.existsSync(msgPath)) {
@@ -77,6 +97,27 @@ if (manifest.default_locale) {
       for (const name of usedMessages) {
         if (!messages[name]) errors.push(`_locales/${locale}/messages.json に "${name}" がありません`);
       }
+      keysByLocale.set(locale, new Set(Object.keys(messages)));
+    }
+
+    // ロケール間でキーが揃っているか。
+    //
+    // 上の検査は manifest に出てくる __MSG_*__ しか見ていない。
+    // chrome.i18n.getMessage() で JS から呼ぶキー（menuCountSelection など）は
+    // そこに現れないので、翻訳の抜けを別の角度から拾う必要がある。
+    const baseKeys = keysByLocale.get(manifest.default_locale);
+    if (baseKeys) {
+      for (const [locale, keys] of keysByLocale) {
+        if (locale === manifest.default_locale) continue;
+        for (const name of baseKeys) {
+          if (!keys.has(name)) errors.push(`_locales/${locale}/messages.json に "${name}" がありません`);
+        }
+        for (const name of keys) {
+          if (!baseKeys.has(name)) {
+            errors.push(`_locales/${locale}/messages.json の "${name}" は ${manifest.default_locale} にありません`);
+          }
+        }
+      }
     }
   }
 } else if (usedMessages.size > 0) {
@@ -84,7 +125,13 @@ if (manifest.default_locale) {
 }
 
 // --- 権限が最小限か（PLAN.md のプライバシー要件） ---
-const ALLOWED_PERMISSIONS = new Set(['storage']);
+//
+// この 4 つはいずれもインストール時に権限の警告文言を出さない。ここを
+// これ以上増やさないこと。特に host_permissions（下の検査）を足すと
+// 「すべてのウェブサイトのデータの読み取りと変更」の警告が出る。
+// 選択テキストのカウントは activeTab + scripting で済ませている
+// （右クリックメニューの実行は activeTab を付与するユーザー操作）。
+const ALLOWED_PERMISSIONS = new Set(['storage', 'contextMenus', 'activeTab', 'scripting']);
 for (const p of manifest.permissions || []) {
   if (!ALLOWED_PERMISSIONS.has(p)) {
     errors.push(`権限 "${p}" は想定外です（設計上 storage のみ）`);

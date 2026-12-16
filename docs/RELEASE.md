@@ -8,21 +8,49 @@
 ## 手順
 
 [Actions → Release](https://github.com/Fuku856/FormCounter/actions/workflows/release.yml)
-→ **Run workflow** で、タグ名を入力するだけです。
+→ **Run workflow** で、実行元のブランチとタグ名を選ぶだけです。
 
 | | 選ぶもの | 起きること |
 | --- | --- | --- |
-| 新しくリリースする | Use workflow from: `main`<br>tag: `v0.2.1` | manifest の version を `0.2.1` に更新して main にコミットし、タグを作って Release を出す |
-| やり直す | Use workflow from: `main`<br>tag: 既存のタグ名 | 何も書き換えず、そのタグの内容で zip を作り直して差し替える |
+| 正式リリース | Use workflow from: `main`<br>tag: `v0.2.1` | manifest の version を `0.2.1` に更新して main にコミットし、タグを作って **正式版**の Release を出す |
+| プレリリース | Use workflow from: `dev`<br>tag: `v0.1.1` | manifest の version を `0.1.1` に更新して dev にコミットし、タグを作って **プレリリース**（Pre-release）の Release を出す |
+| ベータなど | Use workflow from: `main` または `dev`<br>tag: `v0.3.0-beta` | manifest の version は数字部分だけ（`0.3.0`）に更新し、git タグ・Release タイトルは入力どおり `v0.3.0-beta` のままプレリリースとして出す |
+| やり直す | 元にしたブランチ<br>tag: 既存のタグ名 | 何も書き換えず、そのタグの内容で zip を作り直して差し替える（プレリリース／正式リリースの区分は最初に作ったときのまま変わらない） |
+
+プレリリースになるのは次のどちらかです。
+
+- **Use workflow from が `main` 以外**（dev など）
+- **タグに `-beta` `-rc.1` のようなサフィックスが付いている**（ブランチは問わない）
+
+manifest.json の `version` は Chrome の仕様で数字とドットのみ（例: `0.3.0`）と決まっており、
+`-beta` のような文字は書けません。そのためタグの `-` 以降は git タグ名と Release タイトルに
+だけ残し、manifest には数字部分だけを反映します。プレリリースかどうかは
+バージョン文字列ではなく GitHub Release の Pre-release フラグで表現します。
+
+> **`chrome://extensions` の表示上は区別できません。** `v0.3.0-beta` も
+> `v0.3.0-beta1` も最終の `v0.3.0` も、manifest の version はすべて `0.3.0` になり、
+> インストール後の見た目は同じです（Chrome の version フィールドが数字専用のため）。
+> zip のファイル名（`formcounter-0.3.0-beta.zip` など）と GitHub Release だけが、
+> どのビルドかを区別する手がかりです。
+
+zip の**ファイル名**はサフィックスを含めたタグそのまま
+（例: `formcounter-0.3.0-beta.zip` / `formcounter-0.3.0-beta1.zip` / `formcounter-0.3.0.zip`）
+にしているので、複数のベータを手元に並べても上書きし合いません。
 
 version の更新・コミット・タグ付けはワークフローが行うので、手元での準備は要りません。
 手元で先に `bump-version.js` を実行してあった場合は、それを尊重してそのまま進みます。
 
-**実行後は手元で `git pull` してください。**main にコミットが積まれています。
+**実行後は手元で `git pull` してください。**実行元のブランチにコミットが積まれています。
+
+> dev の manifest version は main の正式リリース系列（例: `0.2.x`）とは
+> 別に進んでいます。dev からタグを打つときは、dev 側の現在の version より
+> 大きい番号を選んでください（正式リリースの番号と前後しても構いません。
+> プレリリースは別枠として Releases 一覧に「Pre-release」表示で並びます）。
 
 ### 確認
 
-- [ ] Release に `formcounter-0.2.1.zip` が添付されている
+- [ ] Release に `formcounter-<タグ>.zip` が添付されている
+- [ ] プレリリースの場合、Releases 一覧で「Pre-release」と表示されている
 - [ ] 展開したフォルダを読み込んで、Google フォームで動く
       （[docs/VERIFICATION.md](VERIFICATION.md)）
 
@@ -40,8 +68,10 @@ zip を展開したフォルダを `chrome://extensions` の
 
 - **現在の version 以下のタグ名を入れると失敗します。**
   バージョンを下げると、どの zip が新しいのか分からなくなるためです。
-- **新しいタグを作るときは、タグではなくブランチから実行してください。**
-  main にコミットを積むため、タグを選んで実行すると失敗します。
+  比較対象は「実行元に選んだブランチの manifest」なので、main と dev の
+  version は独立に管理されています。
+- **新しいタグを作るときは、タグではなくブランチ（main または dev）から実行してください。**
+  コミットを積むため、タグを選んで実行すると失敗します。
   やり直し（既存タグ）のときはコミットしないので、どちらから実行しても構いません。
 - **実行後の `git pull` を忘れると、次の作業で衝突します。**
 
