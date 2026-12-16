@@ -19,13 +19,22 @@ Google フォームの自由記述欄に、リアルタイムの文字数を表�
 
 Chrome 112 以上が必要です。Firefox には対応していません。
 
-## 開発版の導入
+## インストール
 
-ビルドは不要です。
+ビルドは不要です。[Releases](https://github.com/Fuku856/FormCounter/releases) から
+`formcounter-*.zip` を取得して展開するか、このリポジトリを clone してください。
 
 1. `chrome://extensions` を開く
 2. 右上の「デベロッパー モード」をオンにする
-3. 「パッケージ化されていない拡張機能を読み込む」でこのフォルダを選ぶ
+3. 「パッケージ化されていない拡張機能を読み込む」でそのフォルダを選ぶ
+
+一度読み込めば Chrome を再起動しても残ります。更新するときは、同じフォルダの
+中身を新しいものに置き換えてから再読み込みボタンを押してください
+（パスが変わると別の拡張として扱われ、設定が引き継がれません）。
+
+`.crx` は配布していません。Chrome が Web Store 外の `.crx` を
+インストール直後に無効化し、再有効化できないためです。
+詳しくは [docs/RELEASE.md](docs/RELEASE.md#なぜ-zip-なのか) を参照してください。
 
 ソースを編集したあとは、拡張機能カードの再読み込みボタンを押し、
 **さらに Google フォームのタブも再読み込み**してください（content script は自動で入れ替わりません）。
@@ -122,7 +131,10 @@ node tests/run.js                # ユニットテスト（Node）
 node tools/check-manifest.js     # manifest の参照先・翻訳の欠落を検出
 node tools/make-icons.js         # アイコン PNG を再生成
 node tools/make-popup-preview.js # 設定画面のプレビューを生成
+node tools/bump-version.js 0.2.0 # manifest の version を上げる
 ```
+
+リリース手順は [docs/RELEASE.md](docs/RELEASE.md) を参照してください。
 
 ブラウザで実行する場合は `tests/unit.html` を開いてください。
 `tests/fixtures/form.html` は content script をそのまま読み込む動作確認用の
@@ -149,6 +161,7 @@ src/popup/      設定画面
 tests/          cases*.js（テストケース）  run.js（Node）  unit.html（ブラウザ）
                 fixtures/（手で触って確かめるページ）
 tools/          make-icons.js  check-manifest.js  make-popup-preview.js
+                bump-version.js
 ```
 
 content script は `"type": "module"` に対応しないため、`import` は使わず、
