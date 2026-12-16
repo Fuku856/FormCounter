@@ -16,6 +16,9 @@
   let chip = null;
   let main = null;
   let sub = null;
+  // 直近に描いた内容。再配置のたびに同じものを組み直さないための目印
+  // （badge.js の lastText と同じ考え方）。
+  let lastRendered = null;
 
   // 拡張機能として読み込まれていない環境（fixture ページなど）では
   // chrome.i18n が無いので、既定の日本語をそのまま使う。
@@ -66,6 +69,7 @@
 
       chip.append(main, sub);
       root.append(style, chip);
+      lastRendered = null;
     }
 
     // ページ側が body の子を消した場合に備えて入れ直す。
@@ -93,6 +97,13 @@
    */
   FC.setSelectionCount = function ({ total, spaces, newlines, settings }) {
     ensureHost();
+
+    // 表示中、数字も内訳も変わらない（テキストを保持しない設計なので
+    // 数え直しが起きない）。スクロールのたびに span を作り直さないよう、
+    // 中身が同じなら DOM を触らずに戻る。
+    const signature = [total, spaces, newlines, !!settings.countSpaces, !!settings.countNewlines].join('|');
+    if (signature === lastRendered) return;
+    lastRendered = signature;
 
     main.textContent = String(total);
 

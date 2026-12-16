@@ -39,8 +39,15 @@ jobs:
 
       - name: タグ名を検査し、既存かどうか判定する
         id: tag
+        # 式は run: の中へ「文字列として」展開されるので、シェルに直接
+        # 置かない。タグ名もブランチ名も引用符や $ を含められるため、
+        # そのまま書くと任意のコマンドを差し込めてしまう。
+        # env 経由で渡し、シェル側では必ず "$VAR" として参照する。
+        env:
+          TAG_INPUT: ${{ inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          tag='${{ inputs.tag }}'
+          tag="$TAG_INPUT"
           case "$tag" in
             v[0-9]*) ;;
             *) echo "タグは v+数字 で始めてください（入力: $tag）" >&2; exit 1 ;;
@@ -75,8 +82,8 @@ jobs:
           #   ・main 以外のブランチ（dev など）から実行した
           #   ・タグに -beta のようなサフィックスを付けた（どのブランチからでも）
           # やり直し（既存タグ）のときはこのフラグを使わない＝区分を変えない。
-          if [ "${{ github.ref_name }}" != "main" ] || [ -n "$suffix" ]; then
-            echo "ブランチ=${{ github.ref_name }} / サフィックス=\"$suffix\" のため、プレリリースにします。"
+          if [ "$REF_NAME" != "main" ] || [ -n "$suffix" ]; then
+            echo "ブランチ=$REF_NAME / サフィックス=\"$suffix\" のため、プレリリースにします。"
             echo "prerelease=true" >> "$GITHUB_OUTPUT"
           else
             echo "main からサフィックスなしで実行したため、正式リリースにします。"
@@ -100,9 +107,10 @@ jobs:
         if: steps.tag.outputs.exists == 'false'
         env:
           VERSION: ${{ steps.tag.outputs.version }}
+          REF_TYPE: ${{ github.ref_type }}
         run: |
           # コミットを積むのでブランチから実行されている必要がある。
-          if [ "${{ github.ref_type }}" != "branch" ]; then
+          if [ "$REF_TYPE" != "branch" ]; then
             echo "新しいタグを作るときは、タグではなくブランチ（main または dev）から実行してください。" >&2
             exit 1
           fi
@@ -126,6 +134,7 @@ jobs:
         env:
           TAG: ${{ steps.tag.outputs.tag }}
           VERSION: ${{ steps.tag.outputs.version }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -135,9 +144,9 @@ jobs:
             git commit -am "v$VERSION"
           fi
           git tag -a "$TAG" -m "$TAG"
-          git push origin "HEAD:${{ github.ref_name }}"
+          git push origin "HEAD:$REF_NAME"
           git push origin "$TAG"
-          echo "::notice::${{ github.ref_name }} に v$VERSION を積みました。手元で git pull してください。"
+          echo "::notice::$REF_NAME に v$VERSION を積みました。手元で git pull してください。"
 
       - name: zip を作る
         env:

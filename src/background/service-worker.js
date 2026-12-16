@@ -36,14 +36,23 @@ const INJECT_FILES = [
 // （createProperties に icons は無い。あれは Firefox の API）。
 function createMenu() {
   chrome.contextMenus.removeAll(() => {
-    chrome.contextMenus.create({
-      id: MENU_ID,
-      title: chrome.i18n.getMessage('menuCountSelection') || 'FormCounter で文字数を数える',
-      // 選択があるときだけ出る。選択なしの右クリックでは邪魔をしない。
-      contexts: ['selection'],
-    });
-    // 登録済みだった場合の重複エラーを読み捨てる
-    void chrome.runtime.lastError;
+    chrome.contextMenus.create(
+      {
+        id: MENU_ID,
+        title: chrome.i18n.getMessage('menuCountSelection') || 'FormCounter で文字数を数える',
+        // 選択があるときだけ出る。選択なしの右クリックでは邪魔をしない。
+        contexts: ['selection'],
+      },
+      () => {
+        // create のエラーは「create 自身のコールバックの中」でしか
+        // lastError に現れない。ここで読まないと、失敗したときに
+        // "Unchecked runtime.lastError" が出るだけで原因が分からなくなる。
+        // removeAll を先に呼んでいるので重複 id では失敗しないはずだが、
+        // 失敗したらメニューが出ないので、理由を残す。
+        const error = chrome.runtime.lastError;
+        if (error) console.error('右クリックメニューを登録できませんでした:', error.message);
+      }
+    );
   });
 }
 
